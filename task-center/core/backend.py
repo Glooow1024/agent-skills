@@ -2,6 +2,7 @@
 import json, os, subprocess, sys, time, tempfile
 from pathlib import Path
 import psutil
+from adapters import training_eta
 
 ROOT=Path(__file__).resolve().parents[1]
 BASE=ROOT
@@ -73,8 +74,9 @@ def snapshot(s,items=None):
         cfg=read(s['config']);is_paused=read(Path(cfg['runtime'])/'pause.json').get('paused',False)
         status='已暂停' if is_paused else '正在同步' if procs else {'ok':'已同步','attention':'需要处理','waiting':'等待编辑结束','ready':'已检查'}.get(h.get('status'),'等待计划执行')
     terminal=read(BASE/s.get('terminal','__absent__'))
+    eta=training_eta.summary(s,bool(procs),done) if s.get('kind')=='training-monitor' else None
     return dict(**s,status=status,pids=[p.pid for p in procs],age=age,done=done,hidden=done and not procs,
-        completed_at=terminal.get('time') if done else None)
+        completed_at=terminal.get('time') if done else None,eta=eta)
 
 def paused(s):return DATA/(s['id']+'.paused')
 

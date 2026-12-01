@@ -122,4 +122,8 @@ python $orbit register --file $manifest
 
 ## 验证
 
+训练监测列表和详情显示预计训练完成时间（北京时间）、剩余时长，以及目标步数和估算依据。它是到达当前约定训练目标的估算，**不包含后续评测、保存、暂停**，也不作为任务完成或归档证据。暂停、异常、数据过期、等待评测或速度样本不足时显示原因，不沿用旧预计时间。
+
+接入时可在服务登记 JSON 添加 `training_eta`：`probe` 为本机探针 JSON 绝对路径；`total`、`series`分别为目标步数和更新记录的点分字段路径；可选 `time`、`status`、`ranks`默认使用同名字段。示例：`{"probe":"E:/Projects/Example/runtime/probe.json","total":"counts.target","series":"dashboard.series"}`。目标使用当前授权训练阶段的步数，而不是未经授权的长期计划。探针需提供时间戳、training/running 状态和各卡 `step/time/status`；每条速度记录包含 `step/seconds`，seconds 必须是一次完整优化器更新的耗时。当前连续阶段取最近最多100个不同步的中位耗时，至少10步；recipe、batch变化时不跨阶段混算；单步随机采样的源数量允许不同。由后台只读本机探针，按文件更新时间缓存，不新增 SSH 轮询或模型调用，不重启监测。
+
 在仓库根目录执行`python -m unittest discover -s task-center -p 'test_*.py'`；各服务README列出隔离测试。验证不可发送虚假完成通知、重复投递生产指令或启动远端训练。

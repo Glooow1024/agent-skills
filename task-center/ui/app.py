@@ -176,6 +176,7 @@ class App:
             text(line,d['name'],13,bold=True).pack(side='left');self.dynamic(line,lambda key=d['id']:self.cache[key]['status'],10,TEAL).pack(side='right')
             text(c,d['description'],10,MUTED,wraplength=730,justify='left').pack(anchor='w',pady=(8,12))
             if history:self.dynamic(c,lambda key=d['id']:'完成于 '+completed(self.cache[key].get('completed_at')),10,MUTED).pack(anchor='w',pady=(0,8))
+            elif d.get('kind')=='training-monitor':self.dynamic(c,lambda key=d['id']:'预计训练完成：'+(self.cache[key].get('eta') or {}).get('label','读取中…'),10,TEAL).pack(anchor='w',pady=(0,8))
             button(c,'查看详情  →',lambda key=d['id']:self.go('detail',key)).pack(anchor='e')
         if not rows:text(self.main,'这里暂时没有任务。',12,MUTED).pack(anchor='w',pady=30)
     def instance_list(self):
@@ -196,6 +197,9 @@ class App:
         age=d.get('age');info=[('本地进程',', '.join(map(str,d.get('pids',[]))) or '无'),('最近心跳',f'{int(age)} 秒前' if age is not None else '暂无记录')]
         if s.get('kind')=='message-bridge':info += [('待处理请求',str(read(BASE/s['health']).get('unfinished','未知'))),('启动方式','Windows 登录后自动启动')]
         if d.get('done'):info += [('完成时间',completed(d.get('completed_at')))]
+        if s.get('kind')=='training-monitor':
+            self.dynamic(c,lambda:'预计训练完成：'+(self.cache.get(s['id'],{}).get('eta') or {}).get('label','读取中…'),11,TEAL,True).pack(anchor='w',pady=(0,8))
+            self.dynamic(c,lambda:(self.cache.get(s['id'],{}).get('eta') or {}).get('detail',''),10,MUTED,wraplength=700,justify='left').pack(anchor='w',pady=(0,12))
         for name,value in info:
             row=tk.Frame(c,bg=WHITE);row.pack(fill='x',pady=7);text(row,name,10,MUTED).pack(side='left')
             def field(name=name,value=value):

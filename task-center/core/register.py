@@ -8,6 +8,10 @@ def validate(row,rows=()):
     for key in ('name','project','kind','group','description','entry','cwd','health','folder'):
         if not row.get(key):raise ValueError('Missing '+key)
     if not row.get('scripts'):raise ValueError('scripts must identify the actual worker')
+    if row.get('training_eta'):
+        eta=row['training_eta']
+        if not isinstance(eta,dict) or not Path(eta.get('probe','')).is_absolute():raise ValueError('training_eta.probe must be absolute')
+        if not all(isinstance(eta.get(k),str) and eta[k] for k in ('total','series')):raise ValueError('training_eta needs total and series field paths')
     if not all(Path(p).is_absolute() for p in row['scripts']):raise ValueError('scripts must be absolute')
     for key in ('entry','cwd','health','folder','config','terminal'):
         if row.get(key) and not Path(row[key]).is_absolute():raise ValueError(key+' must be absolute')
