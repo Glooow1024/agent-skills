@@ -274,6 +274,7 @@ class App:
         footer=tk.Frame(frame,bg=BG);footer.pack(fill='x',pady=(16,0))
         text_label=tk.Label(footer,textvariable=hint,font=(FONT,9),bg=BG,fg=MUTED,anchor='w',justify='left',wraplength=round(540*self.scale))
         text_label.pack(side='left',fill='x',expand=True)
+        saved_data=json.dumps(data,sort_keys=True)
         def refresh():
             tree.delete(*tree.get_children())
             for alias,target in data['tasks'].items():tree.insert('', 'end',iid=alias,values=(alias,target['thread_id'],'● 默认' if alias==data['default'] else '—'))
@@ -293,15 +294,26 @@ class App:
             if not selected:return
             alias=selected[0]
             if alias==data['default']:hint.set('请先选择另一个默认任务，再删除此项。');return
-            del data['tasks'][alias];refresh();hint.set('已从草稿移除；点击保存生效。')
+            del data['tasks'][alias];refresh()
+            fields['alias'].set('');fields['thread_id'].set('')
+            hint.set('尚未保存：已从草稿移除，请点击“保存绑定”。')
         def default():
             selected=tree.selection()
             if selected:data['default']=selected[0];refresh()
         def persist():
-            nonlocal version
+            nonlocal version,saved_data
             try:version=bindings.store(path,data,version)
             except Exception as exc:hint.set(str(exc));return
+            saved_data=json.dumps(data,sort_keys=True)
             hint.set('已保存，新消息立即生效；原绑定备份保存在本机。')
+            return True
+        def close_editor():
+            if json.dumps(data,sort_keys=True)!=saved_data:
+                answer=messagebox.askyesnocancel('绑定尚未保存','保存任务绑定的修改后关闭？\n选择“否”将放弃本次修改。',parent=window)
+                if answer is None:return
+                if answer and not persist():return
+            window.destroy()
+        window.protocol('WM_DELETE_WINDOW',close_editor)
         button(list_actions,'设为默认',default).pack(side='left')
         button(list_actions,'移除所选',remove).pack(side='left',padx=8)
         button(form_actions,'新增 / 更新草稿',edit).pack(side='right')
