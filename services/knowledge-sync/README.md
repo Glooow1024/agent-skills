@@ -19,7 +19,7 @@
 
 ## 安装
 
-正式代码目录为`F:/Development/research/agent-skills/services/knowledge-sync`。统一入口为`task-center/orbit.py gui`；安装器将实例登记到`%USERPROFILE%/.orbit/services.json`（本机`C:/Users/Lenovo/.orbit/services.json`）。现有知识库私密配置仍为`%USERPROFILE%/.knowledge-sync/knowledge-base/config.json`，它和Orbit注册表用途不同，不要因整理目录而移动或重建同步状态。
+正式代码目录为`services/knowledge-sync`。统一入口为`task-center/orbit.py gui`；安装器将实例登记到`%USERPROFILE%/.orbit/services.json`。现有知识库私密配置仍为`%USERPROFILE%/.knowledge-sync/knowledge-base/config.json`，它和Orbit注册表用途不同，不要因整理目录而移动或重建同步状态。
 
 需要 Windows、Python 3.11+（包含 Tkinter 与 pythonw.exe）、Git，以及已能在该用户环境下无交互访问目标远端的 SSH 配置。
 

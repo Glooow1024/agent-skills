@@ -28,13 +28,15 @@ agent-skills/
 
 每个 `skills/<skill-name>/` 都是一个独立 skill，以 `SKILL.md` 为入口；只创建该 skill 实际需要的可选目录。
 
-实际注册表：`%USERPROFILE%/.orbit/services.json`，本机为 `C:/Users/Lenovo/.orbit/services.json`。所有接入操作使用 `task-center/orbit.py register`，具体命令见[接入说明](task-center/README.md#跨项目接入)。
+实际注册表位于 `%USERPROFILE%/.orbit/services.json`。所有接入操作使用 `task-center/orbit.py register`，具体命令见[接入说明](task-center/README.md#跨项目接入)。
 
 ## 新电脑安装 Orbit（Windows）
 
 1. 把仓库克隆或下载 ZIP 后解压到固定目录，例如 `D:\Tools\agent-skills`。不要在 ZIP 内直接运行，也不要安装后随意移动目录。
 2. 双击 **[task-center/install.cmd](task-center/install.cmd)**。安装器自动检查 Python 3.11+（含 Tk），缺少时通过 winget 安装 Python 3.13；创建用户目录下的独立 Python 环境并安装依赖，初始化本机配置，创建桌面入口和登录自启项，最后打开任务中心。首次下载需联网；缺少 winget 时按报错安装微软 App Installer 或手动安装 Python 后重试。
 3. 新电脑的服务列表初始为空。按[完整安装和配置说明](task-center/README.md#新电脑安装与配置)分别配置消息桥接、知识库或训练监测。账号授权、Git 身份、项目路径与聊天绑定不会从代码仓库自动带过来。
+
+让其他 Agent 接手时，给它仓库路径和[接入说明](task-center/README.md#给新电脑上的-agent)。
 
 需要同时准备飞书和知识库依赖时，在仓库根目录运行：
 

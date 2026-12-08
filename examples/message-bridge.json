@@ -5,6 +5,6 @@
   "chat_id": "YOUR_AUTHORIZED_CHAT_ID",
   "bot_id": "YOUR_BOT_ID",
   "thread_id": "YOUR_VERIFIED_CODEX_THREAD",
-  "runtime": "C:/Users/YOU/.orbit/runtime/example-bridge",
+  "runtime": "{ORBIT_HOME}/runtime/example-bridge",
   "endpoint": "ws://127.0.0.1:18773"
 }

@@ -47,24 +47,30 @@ def initialize(root, repository, python):
         atomic_write(registry, [])
     settings.update(root=str(repository.resolve()), python=str(python.resolve()))
     atomic_write(installation, settings)
+    paths = {
+        '{ORBIT_REPOSITORY}': repository.resolve().as_posix(),
+        '{ORBIT_HOME}': root.resolve().as_posix(),
+        '{USER_PROFILE}': root.parent.resolve().as_posix(),
+        '{PYTHON}': python.resolve().as_posix(),
+        '{PYTHONW}': python.with_name('pythonw.exe').resolve().as_posix(),
+    }
+
+    def localize(value):
+        if isinstance(value, dict):
+            return {key: localize(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [localize(item) for item in value]
+        if isinstance(value, str):
+            for token, path in paths.items():
+                if value.startswith(token):
+                    return path + value[len(token):]
+        return value
+
     # Examples are drafts outside the active registry. Never overwrite user edits.
     for source in (repository / 'examples').glob('*.json'):
         target = root / 'setup-examples' / source.name
-        if target.exists():
-            continue
-        def localize(value):
-            if isinstance(value, dict):
-                return {key: localize(item) for key, item in value.items()}
-            if isinstance(value, list):
-                return [localize(item) for item in value]
-            if not isinstance(value, str):
-                return value
-            return (value.replace('F:/Development/research/agent-skills', repository.resolve().as_posix())
-                    .replace('C:/Users/YOU', root.parent.resolve().as_posix())
-                    .replace('C:/Python/pythonw.exe', python.with_name('pythonw.exe').resolve().as_posix())
-                    .replace('C:/Python/python.exe', python.resolve().as_posix()))
-        # Resolve project paths/identities manually; examples are not activated.
-        atomic_write(target, localize(read(source)))
+        if not target.exists():
+            atomic_write(target, localize(read(source)))
     return dict(registry=str(registry), instances=len(existing), examples=str(root / 'setup-examples'))
 
 

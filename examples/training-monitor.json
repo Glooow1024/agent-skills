@@ -8,6 +8,6 @@
   "max_restarts": 3,
   "restart_delay": 60,
   "stop_markers": ["E:/Projects/Example/runs/run-001/monitor/stopped.json", "E:/Projects/Example/runs/run-001/monitor/expired.json"],
-  "notification_config": "C:/Users/YOU/.orbit/instances/example-bridge.json",
+  "notification_config": "{ORBIT_HOME}/instances/example-bridge.json",
   "thread_id": "VERIFIED_CURRENT_EXPERIMENT_CHAT"
 }

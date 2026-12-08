@@ -13,7 +13,7 @@
 
 ## 本机配置与历史
 
-注册表唯一位置为 **`%USERPROFILE%/.orbit/services.json`**，本机即 **`C:/Users/Lenovo/.orbit/services.json`**。程序直接读取此文件，代码目录不保存注册表或指针文件。`%USERPROFILE%/.orbit/instances/`保存监测实例配置，`%USERPROFILE%/.orbit/installation.json`保存安装根目录。原飞书私密配置和知识库配置继续作为唯一来源，通过引用使用，不复制密钥。
+注册表唯一位置为 **`%USERPROFILE%/.orbit/services.json`**。程序直接读取此文件。`%USERPROFILE%/.orbit/instances/`保存实例配置，`%USERPROFILE%/.orbit/installation.json`保存本机仓库根目录和 Python 路径。飞书凭证由 Lark CLI profile 管理，知识库同步引用自己的本机配置。
 
 各实例的runtime/health/terminal/folder显式登记。现有桥接SQLite、delivery、acks、监测state/outbox/事件与完成回执全部保留原路径，因此在途请求和历史绝对路径仍有效。新的实例应使用独立目录。迁移备份在本机`.orbit/backups`，迁移验收见本目录runtime/migration_verification.json。
 
@@ -102,16 +102,23 @@ $orbitPython = "$env:USERPROFILE\.orbit\venv\Scripts\python.exe"
 
 ## 跨项目接入
 
+### 给新电脑上的 Agent
+
+先读本页和 [Orbit AGENTS.md](AGENTS.md)，再读要接入的 [服务说明](../services/README.md)。已安装时，从 `%USERPROFILE%/.orbit/installation.json` 读取实际仓库位置和 Python，从 `%USERPROFILE%/.orbit/services.json` 查已有实例。接入新实例时以 `%USERPROFILE%/.orbit/setup-examples` 的草稿为起点，核实本机路径、身份和目标。需要远端节点时，还要核实本机 SSH 别名与远端运行环境。
+
+为已登记的飞书控制群增加用途时，在「管理任务绑定」里添加别名并按需设默认。同一 profile 和控制群共用一个实例。换电脑后需重新核实 Lark profile、控制群、机器人和 Codex 聊天 ID。旧电脑若仍监听同一控制群，切换前先停用旧桥接。
+
 1. 在本机私密目录创建实例配置；参考仓库examples中的桥接、知识库和监测模板。
 2. 项目特有探针、评估和恢复协议保留在项目；通用训练监测runner调用项目的configure(config)/main()适配器。
 3. 准备服务登记JSON：唯一id、project、kind、name、group、绝对entry/scripts/cwd、health/folder，以及需要的config/args/match_config/terminal。
 4. 在任意工作目录使用下面的绝对入口。先校验，再登记；两步都不会启动服务。更新已有ID时，两步都加`--replace`，不要用新ID重复登记同一实例。
 
 ```powershell
-$orbit = "F:/Development/research/agent-skills/task-center/orbit.py"
-$manifest = "C:/Users/Lenovo/.orbit/instances/<实例ID>.service.json" # 替换为实际登记文件
-python $orbit register --file $manifest --check
-python $orbit register --file $manifest
+$installation = Get-Content -LiteralPath "$env:USERPROFILE/.orbit/installation.json" -Raw | ConvertFrom-Json
+$orbit = Join-Path $installation.root 'task-center/orbit.py'
+$manifest = Join-Path $env:USERPROFILE '.orbit/instances/<实例ID>.service.json' # 替换实例 ID
+& $installation.python $orbit register --file $manifest --check
+& $installation.python $orbit register --file $manifest
 ```
 
 登记JSON描述入口、配置引用和状态路径；服务自己的配置JSON描述账号/聊天或仓库/实验参数，两者不是同一个文件。示例在[examples](../examples/)，占位符填写并核实后才能登记。
@@ -133,4 +140,4 @@ python $orbit register --file $manifest
 
 ## 远端 Gemma 实例
 
-“节点与本地服务”支持 remote-gemma：按节点显示 GPU 状态，选择空闲卡启动，按批次停止。业务逻辑在 ../services/remote-gemma，配置与回执在用户 .orbit/instances，注册不会启动远端任务。连接失败禁用操作；关闭 GUI 保留远端进程。详见 [控制器说明](../services/remote-gemma/README.md)。
+「其他服务」支持 remote-gemma。可按节点查看 GPU 状态，选择空闲卡启动，或按批次停止。节点身份和远端根目录由实例配置指定。登记后需在界面手动操作。详见 [控制器说明](../services/remote-gemma/README.md)。
