@@ -15,7 +15,7 @@ def validate(row,rows=()):
     if not all(Path(p).is_absolute() for p in row['scripts']):raise ValueError('scripts must be absolute')
     for key in ('entry','cwd','health','folder','config','terminal'):
         if row.get(key) and not Path(row[key]).is_absolute():raise ValueError(key+' must be absolute')
-    if row.get('kind') in ('message-bridge','knowledge-sync') or '/services/training-monitor/' in row['entry'].replace('\\','/'):
+    if row.get('kind') in ('message-bridge','knowledge-sync','remote-gemma') or '/services/training-monitor/' in row['entry'].replace('\\','/'):
         if not row.get('config') or row.get('match_config')!=row['config']:raise ValueError('Shared workers require config and match_config')
     if row.get('autostart') and row['kind']!='message-bridge':raise ValueError('Login autostart is limited to explicitly configured bridges')
     for other in rows:

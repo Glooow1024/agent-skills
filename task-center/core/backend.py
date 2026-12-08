@@ -63,6 +63,9 @@ def finished(s):
     return marker.get('reason') in ('verified_complete_notification_sent','verified_complete')
 
 def snapshot(s,items=None):
+    if s.get('kind')=='remote-gemma':
+        from adapters import gemma
+        return gemma.snapshot(s)
     procs=processes(s,items);h=read(BASE/s['health']) if s.get('health') else {}
     stamp=h.get('heartbeat',h.get('time',0))
     age=max(0,time.time()-stamp) if isinstance(stamp,(int,float)) and stamp else None
@@ -80,7 +83,27 @@ def snapshot(s,items=None):
 
 def paused(s):return DATA/(s['id']+'.paused')
 
+def delete_monitor(s):
+    """Explicit user removal of a stopped monitor; retain all experiment artifacts."""
+    import re
+    if s.get('kind')!='training-monitor':raise ValueError('只能删除训练监测登记。')
+    if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*',s.get('id','')):raise ValueError('无效任务 ID。')
+    target=Path.home()/'.orbit/services.json'
+    original=target.read_bytes();rows=json.loads(original.decode('utf-8-sig'))
+    current=next((row for row in rows if row['id']==s['id']),None)
+    if current!=s:raise RuntimeError('任务登记已变化，请刷新后重试。')
+    if processes(current):raise RuntimeError('监测仍在运行，请先停止本地监测，再删除。')
+    archive=Path.home()/'.orbit/archives'/s['id']/str(time.time_ns())
+    archive.mkdir(parents=True,exist_ok=False)
+    (archive/'services-before.json').write_bytes(original)
+    write(archive/'archive.json',dict(id=s['id'],name=s['name'],archived_at=time.time(),
+        reason='user_requested_removal',service=current,remaining_local_pids=[]))
+    if target.read_bytes()!=original or processes(current):raise RuntimeError('登记或运行状态已变化，未删除，请刷新后重试。')
+    write(target,[row for row in rows if row['id']!=s['id']])
+    return '已删除监测入口；配置、日志、训练文件和原完成回执均保留。'
+
 def start(s):
+    if s.get('kind')=='remote-gemma':raise RuntimeError('请在 Gemma 详情页选择 GPU 后启动。')
     if finished(s):raise RuntimeError('该任务已完成，请为新实验注册独立入口。')
     if processes(s):return '已在运行，无需重复启动。'
     paused(s).unlink(missing_ok=True)
@@ -94,6 +117,7 @@ def start(s):
     return '已发出启动请求；请以随后显示的进程和心跳为准。'
 
 def stop(s):
+    if s.get('kind')=='remote-gemma':raise RuntimeError('请通过 Gemma 详情页停止指定节点。')
     paused(s).write_text(str(time.time()))
     if s.get('manual_flag'):(BASE/s['manual_flag']).write_text('manual stop from local console')
     if s.get('stop_request'):

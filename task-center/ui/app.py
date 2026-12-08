@@ -77,7 +77,7 @@ class App:
         text(self.sidebar,'ORBIT / LOCAL HUB',11,'#7EADA9',True).pack(anchor='w',padx=25,pady=(0,4))
         text(self.sidebar,'本地任务中心',19,WHITE,True).pack(anchor='w',padx=25,pady=(0,35))
         self.nav={}
-        for key,label in [('home','总览'),('bridge','消息桥接'),('knowledge','知识库同步'),('monitors','训练监测'),('services','其他本地服务'),('history','已完成记录')]:
+        for key,label in [('home','总览'),('bridge','消息桥接'),('knowledge','智库同步'),('monitors','训练监测'),('services','其他服务'),('history','已完成记录')]:
             b=tk.Button(self.sidebar,text='  '+label,anchor='w',font=(FONT,11),bg=NAV,fg='#B9C6D6',activebackground='#253B50',activeforeground=WHITE,
                 relief='flat',bd=0,padx=18,pady=14,cursor='hand2',command=lambda p=key:self.go(p))
             b.pack(fill='x',padx=12,pady=3);self.nav[key]=b
@@ -87,25 +87,48 @@ class App:
         self.scrollbar=ttk.Scrollbar(host,orient='vertical',command=self.canvas.yview,style='Orbit.Vertical.TScrollbar')
         self.canvas.configure(yscrollcommand=self.scrollbar.set);self.canvas.pack(side='left',fill='both',expand=True)
         self.scroll_visible=False
-        self.main=tk.Frame(self.canvas,bg=BG,padx=28,pady=18)
-        self.content_id=self.canvas.create_window(0,0,window=self.main,anchor='nw')
-        self.layout_size=None
-        def fit(event=None):
-            width=self.canvas.winfo_width();height=max(self.main.winfo_reqheight(),self.canvas.winfo_height())
-            overflow=self.main.winfo_reqheight()>self.canvas.winfo_height()+2
-            if overflow!=self.scroll_visible:
-                self.scroll_visible=overflow
-                if overflow:self.scrollbar.pack(side='right',fill='y',padx=(0,round(5*self.scale)),pady=round(10*self.scale))
-                else:
-                    self.scrollbar.pack_forget()
-                    self.canvas.yview_moveto(0)
-            if self.layout_size==(width,height):return
-            self.layout_size=(width,height)
-            self.canvas.itemconfigure(self.content_id,width=width,height=height)
-            self.canvas.configure(scrollregion=(0,0,width,height))
-        self.canvas.bind('<Configure>',fit);self.main.bind('<Configure>',fit)
-        self.root.bind('<MouseWheel>',lambda e:self.canvas.yview_scroll(-int(e.delta/120),'units') if self.scroll_visible else None)
+        content = tk.Frame(self.canvas,bg=BG)
+        content.columnconfigure(0,weight=1)
+        self.main = tk.Frame(content,bg=BG,padx=28,pady=18)
+        self.main.grid(row=0,column=0,sticky='nsew')
+        self.content_id = self.canvas.create_window(0,0,window=content,anchor='nw')
+        self.wheel_delta = 0
+
+        def fit_viewport(event):
+            # Let Tk propagate content-height changes even when the viewport stays fixed.
+            self.canvas.itemconfigure(self.content_id,width=event.width)
+            content.rowconfigure(0,minsize=event.height)
+            self.canvas.after_idle(fit_scroll_region)
+
+        def fit_scroll_region(event=None):
+            viewport_height = self.canvas.winfo_height()
+            height = content.winfo_reqheight()
+            self.canvas.configure(scrollregion=(0,0,self.canvas.winfo_width(),max(height,viewport_height)))
+            overflow = height > viewport_height
+            if overflow == self.scroll_visible:
+                return
+            self.scroll_visible = overflow
+            if overflow:
+                self.scrollbar.pack(side='right',fill='y',padx=(0,round(5*self.scale)),pady=round(10*self.scale))
+            else:
+                self.scrollbar.pack_forget()
+                self.canvas.yview_moveto(0)
+                self.wheel_delta = 0
+
+        self.canvas.bind('<Configure>',fit_viewport)
+        content.bind('<Configure>',fit_scroll_region)
+        # Tk unmaps the canvas item if shrinking puts it above the current view.
+        content.bind('<Unmap>',fit_scroll_region)
+        self.root.bind('<MouseWheel>',self.scroll_page)
         self.draw();self.refresh_data();self.root.after(150,self.poll)
+    def scroll_page(self,event):
+        if not self.scroll_visible:
+            return
+        self.wheel_delta += event.delta
+        steps = int(self.wheel_delta / 120)
+        if steps:
+            self.wheel_delta -= steps * 120
+            self.canvas.yview_scroll(-steps,'units')
     def go(self,page,selected=None):
         self.page=page;self.selected=selected;self.notice=''
         if page=='bridge':
@@ -119,6 +142,7 @@ class App:
             else:self.page='knowledge_instances'
             self.k=self.knowledge_states.get(self.knowledge_id,{})
         self.draw();self.canvas.yview_moveto(0)
+        self.wheel_delta = 0
     def card(self,parent=None):
         return tk.Frame(parent or self.main,bg=WHITE,highlightbackground=LINE,highlightthickness=1,padx=22,pady=14)
     def dynamic(self,parent,fn,size=11,color=INK,bold=False,**kw):
@@ -131,11 +155,16 @@ class App:
     def wrapped(self,parent,value):
         w=text(parent,value,10,MUTED,wraplength=300,justify='left')
         w.pack(fill='x',anchor='w')
-        parent.bind('<Configure>',lambda e:w.config(wraplength=max(120,e.width-48)),add='+')
+        self.auto_wrap(w)
         return w
+    def auto_wrap(self,w):
+        def resize(event):
+            width=max(1,event.width-2*(int(w.cget('padx'))+int(w.cget('borderwidth'))+int(w.cget('highlightthickness'))))
+            if int(w.cget('wraplength'))!=width:w.configure(wraplength=width)
+        w.bind('<Configure>',resize,add='+')
     def heading(self,title,subtitle):
         text(self.main,title,24,bold=True).pack(anchor='w',pady=(0,7))
-        text(self.main,subtitle,10,MUTED,wraplength=800,justify='left').pack(anchor='w',pady=(0,24))
+        self.wrapped(self.main,subtitle).pack_configure(pady=(0,24))
     def draw(self):
         self.updates=[]
         for w in self.main.winfo_children():w.destroy()
@@ -145,8 +174,9 @@ class App:
         elif self.page in ('bridges','knowledge_instances'):self.instance_list()
         elif self.page=='knowledge':self.knowledge_page()
         else:self.detail()
-        self.footer=self.dynamic(self.main,lambda:self.notice or '每 5 秒更新状态  ·  关闭窗口不停止后台服务',10,MUTED,wraplength=800,justify='left')
-        self.footer.pack(side='bottom',anchor='w',pady=(16,0))
+        self.footer=self.dynamic(self.main,lambda:self.notice or ('Gemma 状态按需获取  ·  关闭窗口不停止远端服务' if self.page=='detail' and any(s['id']==self.selected and s.get('kind')=='remote-gemma' for s in registry()) else '每 5 秒更新本地状态  ·  关闭窗口不停止后台服务'),10,MUTED,wraplength=800,justify='left')
+        self.footer.pack(side='bottom',fill='x',anchor='w',pady=(16,0))
+        self.auto_wrap(self.footer)
     def home(self):
         self.heading('工作台','消息、知识与实验状态。选择一个功能，查看详情或进行操作。')
         stats=tk.Frame(self.main,bg=BG);stats.pack(fill='x',pady=(0,22))
@@ -156,7 +186,7 @@ class App:
             self.dynamic(c,fn,25,TEAL,True).pack(anchor='w');text(c,label,10,MUTED).pack(anchor='w',pady=(5,0))
         grid=tk.Frame(self.main,bg=BG);grid.pack(fill='both',expand=True)
         cards=[('01','消息桥接','通过飞书接收指令，将处理结果带回群聊。','bridge',next((x.get('status','读取状态…') for x in self.cache.values() if x.get('kind')=='message-bridge'),'未配置')),
-               ('02','知识库同步','保留原同步计划，查看变化与最近同步记录。','knowledge',self.k.get('status','读取状态…')),
+               ('02','智库同步','保留原同步计划，查看变化与最近同步记录。','knowledge',self.k.get('status','读取状态…')),
                ('03','训练监测','巡检、通知与看板，按实验查看和管理。','monitors','查看活动任务'),
                ('04','已完成记录','完成的实验自动归档，让活动列表保持清晰。','history','保留历史记录')]
         for i,(n,title,desc,page,status) in enumerate(cards):
@@ -168,20 +198,20 @@ class App:
             fn=(lambda:next((x.get('status','读取状态…') for x in self.cache.values() if x.get('kind')=='message-bridge'),'未配置')) if page=='bridge' else (lambda:self.k.get('status','读取状态…')) if page=='knowledge' else (lambda value=status:value)
             self.dynamic(c,fn,10,TEAL).pack(anchor='w',pady=(12,0))
     def monitors(self):
-        history=self.page=='history';self.heading('已完成记录' if history else '其他本地服务' if self.page=='services' else '训练监测','完成并停止的任务会自动从活动列表撤下。手动停止或异常退出的任务仍保留。')
+        history=self.page=='history';self.heading('已完成记录' if history else '其他服务' if self.page=='services' else '训练监测','完成并停止的任务会自动从活动列表撤下。手动停止或异常退出的任务仍保留。')
         rows=self.visible_rows()
         self.row_ids=tuple(d['id'] for d in rows)
         for d in rows:
             c=self.card();c.pack(fill='x',pady=(0,12));line=tk.Frame(c,bg=WHITE);line.pack(fill='x')
             text(line,d['name'],13,bold=True).pack(side='left');self.dynamic(line,lambda key=d['id']:self.cache[key]['status'],10,TEAL).pack(side='right')
-            text(c,d['description'],10,MUTED,wraplength=730,justify='left').pack(anchor='w',pady=(8,12))
+            self.wrapped(c,d['description']).pack_configure(pady=(8,12))
             if history:self.dynamic(c,lambda key=d['id']:'完成于 '+completed(self.cache[key].get('completed_at')),10,MUTED).pack(anchor='w',pady=(0,8))
             elif d.get('kind')=='training-monitor':self.dynamic(c,lambda key=d['id']:'预计训练完成：'+(self.cache[key].get('eta') or {}).get('label','读取中…'),10,TEAL).pack(anchor='w',pady=(0,8))
             button(c,'查看详情  →',lambda key=d['id']:self.go('detail',key)).pack(anchor='e')
         if not rows:text(self.main,'这里暂时没有任务。',12,MUTED).pack(anchor='w',pady=30)
     def instance_list(self):
         kind='message-bridge' if self.page=='bridges' else 'knowledge-sync'
-        self.heading('消息桥接' if kind=='message-bridge' else '知识库同步','每个实例使用独立配置与运行记录。')
+        self.heading('消息桥接' if kind=='message-bridge' else '智库同步','每个实例使用独立配置与运行记录。')
         for row in registry():
             if row.get('kind')!=kind:continue
             c=self.card();c.pack(fill='x',pady=(0,12))
@@ -192,6 +222,9 @@ class App:
         return next((s for s in registry() if s['id']==self.knowledge_id),None)
     def detail(self):
         s=next(x for x in registry() if x['id']==self.selected);d=self.cache.get(s['id'],{})
+        if s.get('kind')=='remote-gemma':
+            from ui.gemma import detail
+            return detail(self,s)
         self.heading(s['name'],s['description']);c=self.card();c.pack(fill='x')
         text(c,'服务状态',10,MUTED).pack(anchor='w');self.dynamic(c,lambda:self.cache.get(s['id'],{}).get('status','读取状态…'),22,TEAL,True).pack(anchor='w',pady=(8,20))
         age=d.get('age');info=[('本地进程',', '.join(map(str,d.get('pids',[]))) or '无'),('最近心跳',f'{int(age)} 秒前' if age is not None else '暂无记录')]
@@ -199,7 +232,9 @@ class App:
         if d.get('done'):info += [('完成时间',completed(d.get('completed_at')))]
         if s.get('kind')=='training-monitor':
             self.dynamic(c,lambda:'预计训练完成：'+(self.cache.get(s['id'],{}).get('eta') or {}).get('label','读取中…'),11,TEAL,True).pack(anchor='w',pady=(0,8))
-            self.dynamic(c,lambda:(self.cache.get(s['id'],{}).get('eta') or {}).get('detail',''),10,MUTED,wraplength=700,justify='left').pack(anchor='w',pady=(0,12))
+            eta_detail=self.wrapped(c,(self.cache.get(s['id'],{}).get('eta') or {}).get('detail',''))
+            eta_detail.pack_configure(pady=(0,12))
+            self.updates.append(lambda w=eta_detail:self.set_text(w,(self.cache.get(s['id'],{}).get('eta') or {}).get('detail','')))
         for name,value in info:
             row=tk.Frame(c,bg=WHITE);row.pack(fill='x',pady=7);text(row,name,10,MUTED).pack(side='left')
             def field(name=name,value=value):
@@ -215,9 +250,21 @@ class App:
         b=button(row,'停止服务',lambda:self.action(lambda:stop(s)));b.pack(side='left',padx=12);b.config(state='disabled' if self.busy or not d.get('pids') else 'normal')
         self.updates.append(lambda b=b:b.config(state='disabled' if self.busy or not self.cache.get(s['id'],{}).get('pids') else 'normal'))
         button(row,'打开日志',lambda:os.startfile(str(BASE/s['folder']))).pack(side='right')
+        if s.get('kind')=='training-monitor':
+            delete_button=button(row,'删除监测',lambda:self.delete_monitor_entry(s))
+            delete_button.pack(side='left',padx=(0,8))
+            def update_delete():delete_button.config(state='disabled' if self.busy or self.cache.get(s['id'],{}).get('pids') else 'normal')
+            self.updates.append(update_delete);update_delete()
         if s.get('kind')=='message-bridge':
             button(row,'管理任务绑定',lambda:self.binding_editor(s)).pack(side='left')
         text(self.main,'停止只影响本地服务，不会停止远端训练。\n桥接手动停止后，本次登录期间保持停止；下次登录恢复。' if s.get('kind')=='message-bridge' else '停止只影响本地监测，不会停止远端训练。',10,MUTED,justify='left').pack(anchor='w')
+    def delete_monitor_entry(self,service):
+        if not messagebox.askyesno('删除训练监测',f"从任务中心移除“{service['name']}”？\n\n只删除本地监测登记，保留配置、日志和归档。\n不会删除训练文件或停止远端训练。",parent=self.root):return
+        try:result=delete_monitor(service)
+        except Exception as exc:
+            messagebox.showerror('未删除',str(exc),parent=self.root);return
+        self.cache.pop(service['id'],None)
+        self.go('monitors');self.notice=result;self.refresh_data()
     def binding_editor(self,service):
         try:path,data,version=bindings.load(service)
         except Exception as exc:
@@ -327,7 +374,7 @@ class App:
             tree.selection_set(data['default']);select()
         return window
     def knowledge_page(self):
-        k=self.k;self.heading('知识库同步','Knowledge Sync  /  沿用原有同步规则与计划任务')
+        k=self.k;self.heading('智库同步','Knowledge Sync  /  沿用原有同步规则与计划任务')
         c=self.card();c.pack(fill='x',pady=(0,16));text(c,Path(k.get('repository','knowledge_base')).name,13,bold=True).pack(anchor='w')
         text(c,k.get('repository','读取配置…'),10,MUTED).pack(anchor='w',pady=(6,0))
         c=self.card();c.pack(fill='both',expand=True);self.dynamic(c,lambda:self.k.get('status','读取状态…'),22,TEAL,True).pack(anchor='w',pady=(0,14))
@@ -377,7 +424,7 @@ class App:
     def visible_rows(self):
         return [d for d in self.cache.values() if d.get('kind') not in ('message-bridge','knowledge-sync') and d['id']!='bridge' and
             (d['hidden'] if self.page=='history' else not d['hidden'] and
-             ((d['group']=='训练监测') if self.page=='monitors' else d['group']!='训练监测'))]
+             ((d.get('kind')=='training-monitor') if self.page=='monitors' else d.get('kind')!='training-monitor'))]
     def poll(self):
         try:
             while True:
