@@ -1,5 +1,5 @@
 """Reusable monitor primitives; project adapters own evidence and policy."""
-import json,time,importlib.util
+import json,time,importlib.util,os
 from pathlib import Path
 def load(path):return json.loads(Path(path).read_text(encoding='utf-8-sig'))
 def save(path,value):
@@ -25,6 +25,18 @@ def wait(interval,runtime):
     deadline=time.monotonic()+interval
     while time.monotonic()<deadline:
         marker=Path(runtime)/'reload.request'
-        if marker.exists():marker.unlink();return False
+        if marker.exists():
+            save(Path(runtime)/'reload.exit.json',dict(pid=os.getpid()))
+            marker.unlink()
+            return False
         time.sleep(min(1,max(0,deadline-time.monotonic())))
     return True
+
+def consume_reload_exit(runtime, pid, exit_code):
+    marker=Path(runtime)/'reload.exit.json'
+    try:
+        receipt=load(marker)
+    except (OSError,ValueError):
+        return False
+    marker.unlink(missing_ok=True)
+    return exit_code==0 and receipt.get('pid')==pid

@@ -1,7 +1,7 @@
 """Finite local worker supervisor. Never starts a training command."""
 import argparse,sys,subprocess,time,msvcrt,os
 from pathlib import Path
-from runtime import load,save
+from runtime import consume_reload_exit,load,save
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--config',required=True);args=parser.parse_args();c=load(args.config)
     root=Path(c['runtime']);root.mkdir(parents=True,exist_ok=True)
@@ -16,6 +16,8 @@ def main():
             while child.poll() is None:
                 save(root/'guard.json',dict(pid=os.getpid(),child_pid=child.pid,heartbeat=time.time(),restarts=restarts));time.sleep(10)
         if any(Path(p).exists() for p in c.get('stop_markers',[])):return
+        if consume_reload_exit(root,child.pid,child.returncode):
+            continue
         restarts+=1
         if restarts>=c.get('max_restarts',3):
             save(root/'guard_failed.json',dict(time=time.time(),exit_code=child.returncode,restarts=restarts));return

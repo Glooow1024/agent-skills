@@ -3,6 +3,18 @@ from pathlib import Path
 from unittest.mock import Mock
 import runtime
 class Tests(unittest.TestCase):
+    def test_only_matching_clean_reload_is_exempt(self):
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            request=root/'reload.request'
+            for pid,exit_code,expected in ((os.getpid(),0,True),(os.getpid(),1,False),(os.getpid()+1,0,False)):
+                request.touch()
+                self.assertFalse(runtime.wait(1,root))
+                self.assertFalse(request.exists())
+                self.assertEqual(runtime.consume_reload_exit(root,pid,exit_code),expected)
+                self.assertFalse((root/'reload.exit.json').exists())
+
     def test_outbox_dedup_and_uncertain_send(self):
         s={};runtime.queue(s,'incident','first');runtime.queue(s,'incident','duplicate')
         self.assertEqual(s['outbox']['incident']['text'],'first')
