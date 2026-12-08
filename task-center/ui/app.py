@@ -322,7 +322,7 @@ class App:
         form_actions=tk.Frame(form,bg=WHITE);form_actions.pack(fill='x',pady=(12,0))
         text(form_actions,'聊天 ID 请从对应聊天核实。',9,MUTED).pack(side='left')
         hint=tk.StringVar(value='保存后对新消息生效，已入队消息保持原目标。')
-        footer=tk.Frame(frame,bg=BG);footer.pack(fill='x',pady=(16,0))
+        footer=tk.Frame(frame,bg=BG);footer.pack(side='bottom',before=list_card,fill='x',pady=(16,0))
         text_label=tk.Label(footer,textvariable=hint,font=(FONT,9),bg=BG,fg=MUTED,anchor='w',justify='left',wraplength=round(540*self.scale))
         text_label.pack(side='left',fill='x',expand=True)
         saved_data=json.dumps(data,sort_keys=True)
@@ -351,10 +351,14 @@ class App:
         def default():
             selected=tree.selection()
             if selected:data['default']=selected[0];refresh()
-        def persist():
+        def persist(close=False):
             nonlocal version,saved_data
             try:version=bindings.store(path,data,version)
-            except Exception as exc:hint.set(str(exc));return
+            except Exception as exc:
+                hint.set(str(exc))
+                if close:
+                    messagebox.showerror('未能保存任务绑定',f'{exc}\n\n草稿仍在此窗口。要放弃草稿并关闭，请再次关闭并选择“否”。',parent=window)
+                return False
             saved_data=json.dumps(data,sort_keys=True)
             hint.set('已保存，新消息立即生效；原绑定备份保存在本机。')
             return True
@@ -362,12 +366,14 @@ class App:
             if json.dumps(data,sort_keys=True)!=saved_data:
                 answer=messagebox.askyesnocancel('绑定尚未保存','保存任务绑定的修改后关闭？\n选择“否”将放弃本次修改。',parent=window)
                 if answer is None:return
-                if answer and not persist():return
+                if answer and not persist(close=True):return
             window.destroy()
         window.protocol('WM_DELETE_WINDOW',close_editor)
+        window.bind('<Escape>',lambda event:close_editor())
         button(list_actions,'设为默认',default).pack(side='left')
         button(list_actions,'移除所选',remove).pack(side='left',padx=8)
         button(form_actions,'新增 / 更新草稿',edit).pack(side='right')
+        button(footer,'关闭',close_editor).pack(side='right',padx=(8,0))
         button(footer,'保存绑定',persist,True).pack(side='right',padx=(16,0))
         refresh()
         if data['tasks']:
