@@ -29,7 +29,7 @@ class RoutingTests(unittest.TestCase):
     def event(self,body,ident='one'):
         return dict(type='im.message.receive_v1',sender_type='user',sender_id='owner',chat_type='group',chat_id='group',
                     message_type='text',message_id='om_'+ident,mentions=[{'id':'bot','key':'@_user_1'}],content=json.dumps({'text':'@_user_1 '+body}),create_time=str(int(time.time()*1000)))
-    def test_commands_expiry_restart_and_binding_change(self):
+    def test_commands_persistent_selection_and_binding_change(self):
         r=Router(self.c)
         self.assertEqual(r.route(self.event('状态'),0)['thread_id'],'multi')
         self.assertIn('/发',r.route(self.event('/help'),0)['control'])
@@ -37,8 +37,8 @@ class RoutingTests(unittest.TestCase):
         r.route(self.event('/切换 单视角'),0)
         self.assertEqual(r.route(self.event('/发 多视角 检查\n损失'),1)['body'],'检查\n损失')
         self.assertEqual(r.route(self.event('状态'),2)['thread_id'],'single')
-        self.assertIn('control',r.route(self.event('状态'),1801))
-        self.assertIn('control',Router(self.c).route(self.event('状态'),3))
+        self.assertEqual(r.route(self.event('状态'),1801)['thread_id'],'single')
+        self.assertEqual(Router(self.c).route(self.event('状态'),1802)['thread_id'],'single')
         r.route(self.event('/切换 单视角'),4)
         self.bindings['tasks']['单视角']['thread_id']='changed';save(self.root/'bindings.json',self.bindings)
         self.assertIn('control',r.route(self.event('状态'),5))
@@ -46,6 +46,13 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(Router(self.c).route(self.event('状态'),7)['thread_id'],'multi')
         for body in ('/发 不存在 hello','/发 单视角','/切换 不存在','/错误'):
             self.assertIn('control',r.route(self.event(body),8))
+
+    def test_unverified_legacy_selection_requires_explicit_reset(self):
+        save(self.root/'selection-used.json',{})
+        r=Router(self.c)
+        self.assertIn('control',r.route(self.event('状态'),0))
+        r.route(self.event('/清除'),1)
+        self.assertEqual(r.route(self.event('状态'),2)['thread_id'],'multi')
     def test_duplicate_switch_cannot_reset_selection(self):
         b=Bridge(self.c)
         try:

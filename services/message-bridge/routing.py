@@ -1,16 +1,18 @@
 """Explicit owner-only routing; bindings are separate from credentials and queues."""
 import json
+import os
 import re
+import tempfile
 from urllib.parse import urlsplit
 from pathlib import Path
 
 HELP = ('【控制群帮助】所有消息都需要本人 @机器人。\n'
         '/任务：列出绑定任务和当前选择\n'
         '/发 <任务别名> <指令>：仅本条发到指定聊天\n'
-        '/切换 <任务别名>：临时选择任务，有效期30分钟\n'
-        '/清除：取消临时选择，恢复默认任务\n'
+        '/切换 <任务别名>：选择任务，保留到下次切换或清除\n'
+        '/清除：取消当前选择，恢复默认任务\n'
         '/help 或 /帮助：显示帮助\n'
-        '普通文本：发给当前临时选择或默认任务。临时选择过期、重启或绑定变更后须重新选择或 /清除。\n'
+        '普通文本：@机器人后直接写指令。发给当前选择；没有选择时发给默认任务。\n'
         '绑定管理：Orbit → 消息桥接 → 服务详情 → 管理任务绑定。')
 
 def path(config):
@@ -42,56 +44,90 @@ def load(config):
         return validate(json.loads(source.read_text(encoding='utf-8-sig')))
     return validate({'default':'默认','tasks':{'默认':{'thread_id':config['thread_id']}}})
 
-def content(event):
+def content(event, bot_id):
     value=event['content']
     try:
         parsed=json.loads(value)
-        if isinstance(parsed,dict) and isinstance(parsed.get('text'),str):value=parsed['text']
+        if isinstance(parsed,dict):
+            value=parsed.get('text')
+            if not isinstance(value,str):
+                return None
     except ValueError:pass
-    # Only remove the leading platform mention, not arbitrary text within the command.
+    # Feishu may render the verified mention as a display name or a platform key.
+    def trim(text):
+        return text.strip().strip('\ufeff\u200b\u200e\u200f').strip()
+
+    value=trim(value)
     for mention in event.get('mentions',[]):
-        for token in (mention.get('key'), '@'+mention.get('name','') if mention.get('name') else None):
-            if token and value.lstrip().startswith(token):value=value.lstrip()[len(token):]
-    value=re.sub(r'^\s*@_user_\d+\s*','',value)
-    return value.strip()
+        if not isinstance(mention,dict) or mention.get('id')!=bot_id:
+            continue
+        name=mention.get('name')
+        for token in (mention.get('key'), '@'+name if isinstance(name,str) and name else None):
+            if not isinstance(token,str) or not token:
+                continue
+            if value.startswith(token):
+                value=trim(value[len(token):])
+            if value.endswith(token):
+                value=trim(value[:-len(token)])
+    return value
 
 class Router:
     def __init__(self,config):
         self.config=config
-        self.selection=None
-        # A persisted marker prevents restart silently rerouting ordinary text to default.
         self.marker=Path(config['runtime'])/'selection-used.json'
-        self.requires_selection=self.marker.exists()
+
+    def current(self, bindings):
+        try:
+            saved=json.loads(self.marker.read_text(encoding='utf-8'))
+            alias=saved['alias']
+            if isinstance(alias,str) and bindings['tasks'].get(alias)==saved['target'] and alias in bindings['tasks']:
+                return alias
+        except FileNotFoundError:
+            return bindings['default']
+        except (ValueError,KeyError,TypeError,AttributeError):
+            pass
+        return None
+
+    def select(self, alias, target):
+        self.marker.parent.mkdir(parents=True,exist_ok=True)
+        fd,name=tempfile.mkstemp(dir=self.marker.parent,suffix='.tmp')
+        try:
+            with os.fdopen(fd,'w',encoding='utf-8') as out:
+                json.dump(dict(alias=alias,target=target),out,ensure_ascii=False)
+            Path(name).replace(self.marker)
+        finally:
+            Path(name).unlink(missing_ok=True)
 
     def route(self,event,now):
-        bindings=load(self.config);tasks=bindings['tasks'];raw=content(event)
+        raw=content(event,self.config['bot_id'])
+        if raw is None:
+            return {'control':'【控制群】无法读取消息正文。请 @机器人 后重新发送纯文本指令。'}
+        if not raw:
+            return {'control':'【控制群】请在 @机器人 后输入指令，或发送 /help。'}
         parts=raw.split(maxsplit=2);command=parts[0] if parts else ''
+        if command.startswith('／'):
+            command='/'+command[1:]
         if command in ('/help','/帮助'):return {'control':HELP}
+        bindings=load(self.config);tasks=bindings['tasks']
         if command=='/任务':
-            selected=self.selection
-            current=selected[0] if selected and now<selected[2] and tasks.get(selected[0])==selected[1] else ('待重新选择' if self.requires_selection else bindings['default'])
+            current=self.current(bindings) or '待重新选择'
             return {'control':'【任务列表】\n'+'\n'.join('• '+a+('（默认）' if a==bindings['default'] else '') for a in tasks)+'\n当前：'+current}
         if command=='/清除':
-            self.selection=None;self.requires_selection=False;self.marker.unlink(missing_ok=True)
-            return {'control':'【控制群】已取消临时选择；默认任务：'+bindings['default']}
+            self.marker.unlink(missing_ok=True)
+            return {'control':'【控制群】已取消当前选择；默认任务：'+bindings['default']}
         if command=='/切换':
             if len(parts)!=2 or parts[1] not in tasks:return {'control':'【控制群】请使用 /切换 <已绑定别名>；/任务 查看列表。'}
             alias=parts[1]
-            self.marker.parent.mkdir(parents=True,exist_ok=True)
-            self.marker.write_text('{}',encoding='utf-8')
-            self.selection=(alias,dict(tasks[alias]),now+1800);self.requires_selection=True
-            return {'control':f'【{alias}】已切换，有效期30分钟。/发 不改变此选择。'}
+            self.select(alias,tasks[alias])
+            return {'control':f'【{alias}】已切换。/发 不改变此选择。'}
         if command=='/发':
             if len(parts)!=3 or parts[1] not in tasks:return {'control':'【控制群】请使用 /发 <已绑定别名> <指令>；/任务 查看列表。'}
             alias=parts[1];body=parts[2]
         elif command.startswith('/'):
             return {'control':'【控制群】未知命令，请发送 /help。'}
         else:
-            alias=bindings['default'];body=raw
-            if self.requires_selection:
-                if not self.selection or now>=self.selection[2] or tasks.get(self.selection[0])!=self.selection[1]:
-                    return {'control':'【控制群】临时选择已失效。请 /切换 <任务>、/发 <任务> <指令> 或 /清除 恢复默认。'}
-                alias=self.selection[0]
-        if not body:return {'control':'【控制群】请输入指令，或发送 /help。'}
+            alias=self.current(bindings);body=raw
+            if alias is None:
+                return {'control':'【控制群】已保存的任务选择不可用。请 /切换 <任务>、/发 <任务> <指令> 或 /清除 恢复默认。'}
         return {'alias':alias,'thread_id':tasks[alias]['thread_id'],
                 'endpoint':tasks[alias].get('endpoint',self.config.get('endpoint','ws://127.0.0.1:18773')),'body':body}
