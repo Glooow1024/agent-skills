@@ -6,6 +6,7 @@
 |---|---|---|
 | message-bridge | `service.py --config <绝对路径>` | 机器人profile、owner_id、chat_id、bot_id、thread_id、runtime、endpoint |
 | knowledge-sync | `sync.py <inspect/sync/pull/session> --config <绝对路径>` | 仓库、分支、远端、运行目录与同步策略 |
+| frontier-tracker | `daily.py --config <绝对路径>`；`collect.py`仅采集 | 研究主题、候选分配、知识库目录、runtime、可选通知配置；`install.ps1`接入 Windows 计划任务和 Orbit |
 | training-monitor | `runner.py --config <绝对路径>`；可用`guard.py`守护 | 项目adapter、cwd、runtime及适配器参数 |
 
 共同约定：每个实例有唯一ID、独立状态和完成回执。注册不会启动服务；只有明确设置autostart的消息桥接随Orbit登录启动。脚本可脱离Orbit界面运行。

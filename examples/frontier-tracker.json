@@ -1,0 +1,32 @@
+{
+  "runtime": "{ORBIT_HOME}/runtime/example-frontier",
+  "report_dir": "E:/Knowledge/example-vault/inbox/new-papers",
+  "index_name": "新发论文.md",
+  "report_label": "知识库 · 新发论文",
+  "lookback_days": 14,
+  "candidate_limit": 16,
+  "min_score": 4,
+  "archive_period": "iso_week",
+  "editorial_focus": "优先当前研究问题，也选取有重要结论的跨领域高质量工作。",
+  "arxiv_queries": [
+    ["novel view synthesis", "video re-rendering"],
+    ["3D reconstruction", "4D reconstruction"],
+    ["vision-language-action", "robot learning"]
+  ],
+  "openalex_queries": ["novel view synthesis", "dynamic 4D scene reconstruction", "robot learning manipulation"],
+  "required_context": ["view", "camera", "geometry", "3d", "4d", "robot", "embodied"],
+  "topics": [
+    {"name":"新视角合成","weight":4,"terms":["novel view synthesis","video re-rendering","multi-view video"]},
+    {"name":"3D/4D重建","weight":3,"terms":["3d reconstruction","4d reconstruction","gaussian splatting"]},
+    {"name":"具身智能","weight":3,"terms":["vision-language-action","robot learning","robot manipulation"]}
+  ],
+  "candidate_bands": [
+    {"name":"直接相关","limit":8,"topics":["新视角合成"]},
+    {"name":"拓展阅读","limit":8,"topics":["3D/4D重建","具身智能"]}
+  ],
+  "priority_venues": ["CVPR","ICCV","ECCV","SIGGRAPH","ICLR","NeurIPS","CoRL","ICRA"],
+  "priority_teams": ["NVIDIA","Google","DeepMind","Meta"],
+  "known_folders": ["E:/Knowledge/example-vault/papers"],
+  "known_titles": [],
+  "notification_config": null
+}

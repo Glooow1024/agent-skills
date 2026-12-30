@@ -1,0 +1,63 @@
+{
+  "type": "object",
+  "properties": {
+    "intro": {
+      "type": "string"
+    },
+    "papers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "short_name": {
+            "type": "string"
+          },
+          "theme": {
+            "type": "string"
+          },
+          "paper_id": {
+            "type": "string"
+          },
+          "paper_url": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "brief": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "short_name",
+          "theme",
+          "paper_id",
+          "paper_url",
+          "body",
+          "brief"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "reviewed_keys": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "coverage": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "intro",
+    "papers",
+    "reviewed_keys",
+    "coverage"
+  ],
+  "additionalProperties": false
+}

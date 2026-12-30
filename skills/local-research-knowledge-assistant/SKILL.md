@@ -1,6 +1,6 @@
 ---
 name: local-research-knowledge-assistant
-description: 检索筛选研究文献，按问题与技术路线撰写领域调研报告、文献卡片及知识图谱；整理论文讨论与技术资讯为 Obsidian 笔记，聚合 Topic、推荐文献，并按要求通过 Git 同步。用于领域调研、本地研究知识整理及其后续修改。
+description: 检索筛选研究文献，按问题与技术路线撰写领域调研报告、文献卡片及知识图谱；整理论文讨论与技术资讯为 Obsidian 笔记，聚合 Topic、推荐文献、维护定期前沿文献追踪，并按要求通过 Git 同步。用于领域调研、本地研究知识整理及其后续修改。
 ---
 
 # 本地研究知识库助理
@@ -19,6 +19,7 @@ description: 检索筛选研究文献，按问题与技术路线撰写领域调�
 | 将论文总结或讨论整理成笔记 | [论文笔记流程](references/reading.md)及[笔记写作约定](references/note-writing.md)；需要交接材料时提供[交接提示词](assets/conversation-handoff-prompt.md) |
 | 聚合已有笔记、更新 Topic 与方法对比 | [Topic 综合](references/topic-synthesis.md) |
 | 推荐尚未了解的研究 | [文献推荐](references/recommendations.md) |
+| 设置或维护每日前沿文献追踪 | [定期前沿追踪](references/frontier-tracking.md) |
 | 整理技术资讯，或读取公众号、机构文章 | [资讯整理](references/information-digest.md)；原文提取、摘要或核查另读[文章处理](references/publisher-article-summary.md) |
 | 保存或更新知识库 | 在内容流程之外读取[本地归档](references/knowledge-base.md)和[仓库格式](references/repository-format.md) |
 | 维护本机自动同步、计划任务或桌面接入 | [Git 操作中的自动同步接入](references/git-workflow.md#本机自动同步接入)，核对现有实例，不另建同步服务 |
