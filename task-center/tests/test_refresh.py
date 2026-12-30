@@ -22,12 +22,15 @@ class Tests(unittest.TestCase):
             'multiview':dict(id='multiview',kind='training-monitor',group='训练监控',hidden=False),
             'evaluation':dict(id='evaluation',kind='training-monitor',group='评测监测',hidden=False),
             'gemma':dict(id='gemma',kind='remote-gemma',group='推理服务',hidden=False),
+            'frontier':dict(id='frontier',kind='frontier-tracker',group='研究辅助',hidden=False),
             'finished':dict(id='finished',kind='training-monitor',group='训练监控',hidden=True),
         }
         app.page='monitors'
         self.assertEqual([r['id'] for r in app.visible_rows()],['multiview','evaluation'])
         app.page='services'
         self.assertEqual([r['id'] for r in app.visible_rows()],['gemma'])
+        app.page='frontier'
+        self.assertEqual([r['id'] for r in app.visible_rows()],['frontier'])
         app.page='history'
         self.assertEqual([r['id'] for r in app.visible_rows()],['finished'])
 if __name__=='__main__':unittest.main()

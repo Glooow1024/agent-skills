@@ -1,5 +1,5 @@
 """Allowlisted local services only. Never launches remote training commands."""
-import json, os, subprocess, sys, time, tempfile
+import json, os, subprocess, sys, time, tempfile, datetime
 from pathlib import Path
 import psutil
 from adapters import training_eta
@@ -69,6 +69,25 @@ def snapshot(s,items=None):
     procs=processes(s,items);h=read(BASE/s['health']) if s.get('health') else {}
     stamp=h.get('heartbeat',h.get('time',0))
     age=max(0,time.time()-stamp) if isinstance(stamp,(int,float)) and stamp else None
+    if s.get('kind')=='frontier-tracker':
+        try:age=max(0,time.time()-datetime.datetime.fromisoformat(stamp).timestamp()) if isinstance(stamp,str) else age
+        except ValueError:pass
+        cfg=read(s.get('config',''))
+        receipt=read(Path(s['folder'])/'latest_report.json')
+        report=receipt.get('report')
+        valid_report=receipt.get('status')=='published' and bool(report and Path(report).is_file())
+        job=read(Path(s['folder'])/'job_health.json')
+        if procs:status='正在智能筛选' if job.get('status')=='reviewing' else '正在采集候选'
+        elif job.get('date')==datetime.date.today().isoformat() and job.get('status')=='failed':status='今日执行失败'
+        elif job.get('date')==datetime.date.today().isoformat() and job.get('status') in ('collecting','reviewing'):status='上次运行未完成'
+        elif h.get('status')=='failed':status='最近采集失败'
+        elif valid_report and receipt.get('date')==datetime.date.today().isoformat():status='今日已发布'
+        elif h.get('status')=='collected':status='候选已更新，等待发布'
+        else:status='等待每日更新'
+        return dict(**s,status=status,pids=[p.pid for p in procs],age=age,done=False,hidden=False,
+            frontier=dict(report=report if valid_report else None,report_date=receipt.get('date') if valid_report else None,
+                count=receipt.get('count') if valid_report else None,eligible=h.get('eligible'),
+                report_dir=cfg.get('report_dir'),collection_time=h.get('time')))
     done=finished(s)
     status='已完成，等待进程退出' if done and procs else '已完成' if done else '运行中' if procs else '已停止'
     if procs and (age is None or age>s.get('stale',660)):status='进程在运行，心跳待检查'

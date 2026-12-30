@@ -77,7 +77,7 @@ class App:
         text(self.sidebar,'ORBIT / LOCAL HUB',11,'#7EADA9',True).pack(anchor='w',padx=25,pady=(0,4))
         text(self.sidebar,'本地任务中心',19,WHITE,True).pack(anchor='w',padx=25,pady=(0,35))
         self.nav={}
-        for key,label in [('home','总览'),('bridge','消息桥接'),('knowledge','智库同步'),('monitors','训练监测'),('services','其他服务'),('history','已完成记录')]:
+        for key,label in [('home','总览'),('bridge','消息桥接'),('knowledge','智库同步'),('frontier','前沿追踪'),('monitors','训练监测'),('services','其他服务'),('history','已完成记录')]:
             b=tk.Button(self.sidebar,text='  '+label,anchor='w',font=(FONT,11),bg=NAV,fg='#B9C6D6',activebackground='#253B50',activeforeground=WHITE,
                 relief='flat',bd=0,padx=18,pady=14,cursor='hand2',command=lambda p=key:self.go(p))
             b.pack(fill='x',padx=12,pady=3);self.nav[key]=b
@@ -171,6 +171,7 @@ class App:
         for key,b in self.nav.items():b.config(bg='#244237' if key==self.page else NAV,fg=WHITE if key==self.page else '#B9C6D6')
         if self.page=='home':self.home()
         elif self.page in ('monitors','services','history'):self.monitors()
+        elif self.page=='frontier':self.frontier_page()
         elif self.page in ('bridges','knowledge_instances'):self.instance_list()
         elif self.page=='knowledge':self.knowledge_page()
         else:self.detail()
@@ -188,7 +189,9 @@ class App:
         cards=[('01','消息桥接','通过飞书接收指令，将处理结果带回群聊。','bridge',next((x.get('status','读取状态…') for x in self.cache.values() if x.get('kind')=='message-bridge'),'未配置')),
                ('02','智库同步','保留原同步计划，查看变化与最近同步记录。','knowledge',self.k.get('status','读取状态…')),
                ('03','训练监测','巡检、通知与看板，按实验查看和管理。','monitors','查看活动任务'),
-               ('04','已完成记录','完成的实验自动归档，让活动列表保持清晰。','history','保留历史记录')]
+               ('04','前沿追踪','每日筛选前沿论文，按周归档阅读摘要。','frontier','查看文献'),
+               ('05','其他服务','节点与其他本地服务。','services','查看本地服务'),
+               ('06','已完成记录','完成的实验自动归档，让活动列表保持清晰。','history','保留历史记录')]
         for i,(n,title,desc,page,status) in enumerate(cards):
             grid.columnconfigure(i%2,weight=1,uniform='cards');grid.rowconfigure(i//2,weight=1)
             c=self.card(grid);c.grid(row=i//2,column=i%2,sticky='nsew',padx=(0 if i%2==0 else 8,8 if i%2==0 else 0),pady=(0,16))
@@ -209,6 +212,43 @@ class App:
             elif d.get('kind')=='training-monitor':self.dynamic(c,lambda key=d['id']:'预计训练完成：'+(self.cache[key].get('eta') or {}).get('label','读取中…'),10,TEAL).pack(anchor='w',pady=(0,8))
             button(c,'查看详情  →',lambda key=d['id']:self.go('detail',key)).pack(anchor='e')
         if not rows:text(self.main,'这里暂时没有任务。',12,MUTED).pack(anchor='w',pady=30)
+    def frontier_page(self):
+        self.heading('前沿追踪','每日自动筛选研究文献，按周归档。由本地 Windows 计划任务独立运行。')
+        rows=self.visible_rows()
+        self.row_ids=tuple(d['id'] for d in rows)
+        for row in rows:
+            ident=row['id']
+            service=next(s for s in registry() if s['id']==ident)
+            def current(ident=ident):return self.cache.get(ident,{})
+            def fields(ident=ident):return self.cache.get(ident,{}).get('frontier',{})
+            c=self.card();c.pack(fill='x',pady=(0,12))
+            line=tk.Frame(c,bg=WHITE);line.pack(fill='x')
+            text(line,row['name'],13,bold=True).pack(side='left')
+            self.dynamic(line,lambda current=current:current().get('status','读取状态…'),10,TEAL).pack(side='right')
+            self.wrapped(c,row['description']).pack_configure(pady=(8,12))
+            self.dynamic(c,lambda fields=fields:'最近发布：'+str(fields().get('report_date') or '暂无记录')+
+                ('  ·  '+str(fields()['count'])+' 篇' if fields().get('count') is not None else ''),11,bold=True).pack(anchor='w')
+            self.dynamic(c,lambda fields=fields:'最近采集：'+date(fields().get('collection_time'))+
+                ('  ·  '+str(fields()['eligible'])+' 条候选' if fields().get('eligible') is not None else ''),10,MUTED).pack(anchor='w',pady=(6,12))
+            actions=tk.Frame(c,bg=WHITE);actions.pack(fill='x')
+            refresh=button(actions,'立即运行',lambda service=service:self.action(lambda:start(service)),True)
+            refresh.pack(side='left')
+            stop_button=button(actions,'停止本次运行',lambda service=service:self.action(lambda:stop(service)))
+            stop_button.pack(side='left',padx=10)
+            button(actions,'运行记录',lambda service=service:os.startfile(service['folder'])).pack(side='left')
+            reading=tk.Frame(c,bg=WHITE);reading.pack(fill='x',pady=(10,0))
+            report_button=button(reading,'打开最新周报',lambda fields=fields:os.startfile(fields()['report']))
+            report_button.pack(side='left')
+            folder_button=button(reading,'论文目录',lambda fields=fields:os.startfile(fields()['report_dir']))
+            folder_button.pack(side='left',padx=10)
+            def refresh_buttons(current=current,fields=fields,refresh=refresh,stop_button=stop_button,report_button=report_button,folder_button=folder_button):
+                refresh.config(state='disabled' if self.busy or current().get('pids') else 'normal')
+                stop_button.config(state='disabled' if self.busy or not current().get('pids') else 'normal')
+                report_button.config(state='normal' if fields().get('report') else 'disabled')
+                folder_button.config(state='normal' if fields().get('report_dir') else 'disabled')
+            self.updates.append(refresh_buttons);refresh_buttons()
+        if not rows:text(self.main,'尚未登记前沿追踪任务。',12,MUTED).pack(anchor='w',pady=30)
+
     def instance_list(self):
         kind='message-bridge' if self.page=='bridges' else 'knowledge-sync'
         self.heading('消息桥接' if kind=='message-bridge' else '智库同步','每个实例使用独立配置与运行记录。')
@@ -423,14 +463,15 @@ class App:
             except Exception as e:self.inbox.put(('error',str(e)))
         threading.Thread(target=work,daemon=True).start()
     def update_values(self):
-        if self.page in ('monitors','services','history'):
+        if self.page in ('monitors','services','history','frontier'):
             ids=tuple(d['id'] for d in self.visible_rows())
             if ids!=getattr(self,'row_ids',()):self.draw();return
         for update in self.updates:update()
     def visible_rows(self):
+        dedicated={'monitors':'training-monitor','frontier':'frontier-tracker'}
         return [d for d in self.cache.values() if d.get('kind') not in ('message-bridge','knowledge-sync') and d['id']!='bridge' and
             (d['hidden'] if self.page=='history' else not d['hidden'] and
-             ((d.get('kind')=='training-monitor') if self.page=='monitors' else d.get('kind')!='training-monitor'))]
+             (d.get('kind')==dedicated[self.page] if self.page in dedicated else d.get('kind') not in dedicated.values()))]
     def poll(self):
         try:
             while True:

@@ -8,7 +8,7 @@
 - `core/backend.py`：实例注册读取、精确进程识别、启停与完成归档。
 - `core/supervisor.py`：登录后守护显式启用自启的消息桥接；不启动训练。
 - `adapters/knowledge.py`：按注册实例读取知识库状态和调用同步服务。
-- 同级`services/message-bridge`、`services/knowledge-sync`、`services/training-monitor`：可独立运行的通用服务。
+- 同级`services/message-bridge`、`services/knowledge-sync`、`services/frontier-tracker`、`services/training-monitor`：可独立运行的通用服务。
 - `orbit.py`是唯一正式入口：gui打开窗口，supervise运行登录守护，register登记实例。包内直接导入core/ui/adapters，无转发模块。
 
 ## 本机配置与历史
@@ -81,6 +81,10 @@ $orbitPython = "$env:USERPROFILE\.orbit\venv\Scripts\python.exe"
 
 此命令会创建该知识库的本机配置、计划任务并登记到 Orbit，**会启用后续定时同步**。主力电脑选 `primary`，备用电脑选 `secondary`；具体时间和 Git 保护规则见[知识库 README](../services/knowledge-sync/README.md)。仅运行 Orbit 安装器的 `-WithKnowledgeSync`不会启用这些任务。
 
+**前沿文献追踪**
+
+按[前沿追踪服务说明](../services/frontier-tracker/README.md)准备实例配置并校验、安装 Windows 每日计划任务。需要有效的本机 Codex CLI 登录和知识库目录；可选使用已有授权飞书桥接发送每日摘要。
+
 **训练监测**
 
 先准备该项目代码、Python 依赖和 SSH/服务器访问配置，再填写本机的 `training-monitor.json`和 `training-monitor.service.json`草稿。项目适配器及实验路径必须属于这台电脑实际接管的实验；登记仅使其出现在界面，不启动训练或监测。启动前确认旧电脑没有为同一实验重复监测，完成后的自动撤下仍以真实完成回执和进程退出为准。
@@ -125,7 +129,7 @@ $manifest = Join-Path $env:USERPROFILE '.orbit/instances/<实例ID>.service.json
 
 同一通用脚本的不同实例必须提供match_config，以“脚本路径+配置路径”识别进程。否则无法安全区分启停对象。桥接不允许同一profile+群的重复路由或共享队列目录。
 
-多个桥接和知识库实例会先展示选择列表。训练监测与节点/本地服务按 kind 分类：training-monitor 归训练监测（包含训练与评测监测），不依赖 group 的显示名称。完成记录显示回执中的北京时间日期与秒；只有已核实完成原因且进程退出才移出活动入口，失败/超时/手动停止仍保留。
+多个桥接和知识库实例会先展示选择列表。训练监测与节点/本地服务按 kind 分类：training-monitor 归训练监测（包含训练与评测监测），frontier-tracker 归独立前沿追踪板块，不依赖 group 的显示名称。前沿追踪显示采集进程、最近候选数量和最新周报发布状态，支持立即执行完整追踪任务及直接打开知识库文档；Windows 计划任务触发独立模型筛选。完成记录显示回执中的北京时间日期与秒；只有已核实完成原因且进程退出才移出活动入口，失败/超时/手动停止仍保留。
 
 ## 验证
 
